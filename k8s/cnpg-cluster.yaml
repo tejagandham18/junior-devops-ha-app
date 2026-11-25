@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+
+metadata:
+  name: todo-postgres
+  namespace: junior-devops
+
+spec:
+  instances: 3
+
+  storage:
+    storageClass: standard
+    size: 1Gi
+
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "500m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"

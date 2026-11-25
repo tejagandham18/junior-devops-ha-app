@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Junior DevOps Todo App</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            text-align: center;
+            color: #1e293b;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+        }
+
+        .input-section {
+            display: flex;
+            gap: 10px;
+            margin: 25px 0;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #2563eb;
+            color: white;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .todo-text {
+            flex: 1;
+        }
+
+        .completed {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+
+        .delete-btn {
+            background: #dc2626;
+        }
+
+        .edit-btn {
+            background: #64748b;
+        }
+
+        #message {
+            text-align: center;
+            margin-top: 15px;
+            color: #dc2626;
+        }
+
+        @media (max-width: 450px) {
+            .input-section {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>My Todo Application</h1>
+        <p class="subtitle">Junior DevOps HA Project</p>
+
+        <div class="input-section">
+            <input
+                type="text"
+                id="taskInput"
+                placeholder="Enter your task..."
+            >
+            <button onclick="addTodo()">Add Task</button>
+        </div>
+
+        <div id="todoList"></div>
+        <p id="message" role="status"></p>
+    </div>
+
+    <script>
+        const API_URL = "/todos";
+
+        async function loadTodos() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) {
+                    throw new Error("Unable to load tasks");
+                }
+
+                const data = await response.json();
+                const todoList = document.getElementById("todoList");
+
+                todoList.replaceChildren();
+
+                data.todos.forEach(todo => {
+                    const item = document.createElement("div");
+                    item.className = "todo-item";
+
+                    const checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.checked = todo.completed;
+                    checkbox.addEventListener("change", () => {
+                        updateTodo(todo.id, checkbox.checked);
+                    });
+
+                    const text = document.createElement("span");
+                    text.className = "todo-text";
+                    text.textContent = todo.task;
+
+                    if (todo.completed) {
+                        text.classList.add("completed");
+                    }
+
+                    const editButton = document.createElement("button");
+                    editButton.className = "edit-btn";
+                    editButton.textContent = "Edit";
+                    editButton.addEventListener("click", () => {
+                        editTodo(todo.id, todo.task);
+                    });
+
+                    const deleteButton = document.createElement("button");
+                    deleteButton.className = "delete-btn";
+                    deleteButton.textContent = "Delete";
+                    deleteButton.addEventListener("click", () => {
+                        deleteTodo(todo.id);
+                    });
+
+                    item.append(
+                        checkbox,
+                        text,
+                        editButton,
+                        deleteButton
+                    );
+
+                    todoList.appendChild(item);
+                });
+            } catch (error) {
+                showMessage("Backend connection failed. Is Flask running?");
+            }
+        }
+
+        async function addTodo() {
+            const input = document.getElementById("taskInput");
+            const task = input.value.trim();
+
+            if (!task) {
+                showMessage("Please enter a task.");
+                return;
+            }
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ task })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    showMessage(result.error || "Could not add task.");
+                    return;
+                }
+
+                input.value = "";
+                showMessage("Task added successfully!");
+                await loadTodos();
+            } catch (error) {
+                showMessage("Unable to connect to backend.");
+            }
+        }
+
+        async function updateTodo(id, completed) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ completed })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Update failed");
+                }
+
+                showMessage("Task updated successfully!");
+                await loadTodos();
+            } catch (error) {
+                showMessage("Could not update task.");
+                await loadTodos();
+            }
+        }
+
+        async function editTodo(id, oldTask) {
+            const newTask = prompt("Edit your task:", oldTask);
+
+            if (newTask === null || !newTask.trim()) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ task: newTask.trim() })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Edit failed");
+                }
+
+                showMessage("Task edited successfully!");
+                await loadTodos();
+            } catch (error) {
+                showMessage("Could not edit task.");
+            }
+        }
+
+        async function deleteTodo(id) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: "DELETE"
+                });
+
+                if (!response.ok) {
+                    throw new Error("Delete failed");
+                }
+
+                showMessage("Task deleted successfully!");
+                await loadTodos();
+            } catch (error) {
+                showMessage("Could not delete task.");
+            }
+        }
+
+        function showMessage(message) {
+            document.getElementById("message").textContent = message;
+        }
+
+        loadTodos();
+    </script>
+
+</body>
+</html>

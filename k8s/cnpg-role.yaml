@@ -1,0 +1,17 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+
+metadata:
+  name: todo-user
+  namespace: junior-devops
+
+spec:
+  name: todo_user
+
+  cluster:
+    name: todo-postgres
+
+  login: true
+
+  passwordSecret:
+    name: todo-user-password

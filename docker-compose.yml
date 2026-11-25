@@ -1,0 +1,39 @@
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: junior-devops-backend
+    ports:
+      - "127.0.0.1:5001:5001"
+    environment:
+      DB_HOST: junior-devops-postgres
+      DB_PORT: "5432"
+      DB_NAME: todo_db
+      DB_USER: todo_user
+      DB_PASSWORD: ${DB_PASSWORD}
+    networks:
+      - junior-devops-network
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: junior-devops-frontend
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - backend
+    networks:
+      - junior-devops-network
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+
+networks:
+  junior-devops-network:
+    external: true

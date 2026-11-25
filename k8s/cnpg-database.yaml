@@ -1,0 +1,18 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+
+metadata:
+  name: todo-db
+  namespace: junior-devops
+
+spec:
+  name: todo_db
+
+  owner: todo_user
+
+  cluster:
+    name: todo-postgres
+
+  ensure: present
+
+  databaseReclaimPolicy: retain

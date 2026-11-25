@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Endpoints
+
+metadata:
+  name: junior-devops-postgres
+  namespace: junior-devops
+
+subsets:
+  - addresses:
+      - ip: 172.25.0.4
+
+    ports:
+      - port: 5432
+        protocol: TCP
