@@ -1,0 +1,6 @@
+apiVersion: v2
+name: junior-devops-ha-app
+description: Helm chart for the Junior DevOps three-tier application
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

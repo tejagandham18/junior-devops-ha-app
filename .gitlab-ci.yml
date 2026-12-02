@@ -1,0 +1,72 @@
+
+stages:
+  - test
+  - build
+  - push
+  - deploy
+
+variables:
+  BACKEND_IMAGE: "$CI_REGISTRY_IMAGE/backend"
+  FRONTEND_IMAGE: "$CI_REGISTRY_IMAGE/frontend"
+
+# -------------------------
+# TEST STAGE
+# -------------------------
+
+test_backend:
+  stage: test
+  tags:
+    - junior-devops
+  script:
+    - echo "Starting backend validation..."
+    - python3 --version
+    - python3 -m compileall -q backend/
+    - echo "Backend validation successful!"
+
+# -------------------------
+# BUILD STAGE
+# -------------------------
+
+build_backend:
+  stage: build
+  tags:
+    - junior-devops
+  script:
+    - echo "Building backend Docker image..."
+    - docker build -t "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA" -f backend/Dockerfile .
+    - echo "Backend image built successfully!"
+
+build_frontend:
+  stage: build
+  tags:
+    - junior-devops
+  script:
+    - echo "Building frontend Docker image..."
+    - docker build -t "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA" -f frontend/Dockerfile .
+    - echo "Frontend image built successfully!"
+
+# -------------------------
+# PUSH STAGE
+# -------------------------
+
+push_backend:
+  stage: push
+  tags:
+    - junior-devops
+  needs:
+    - build_backend
+  script:
+    - echo "Logging in to GitLab Container Registry..."
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - docker push "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA"
+
+push_frontend:
+  stage: push
+  tags:
+    - junior-devops
+  needs:
+    - build_frontend
+  script:
+    - echo "Logging in to GitLab Container Registry..."
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - docker push "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA"

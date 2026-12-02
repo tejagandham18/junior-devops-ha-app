@@ -1,0 +1,11 @@
+.git
+.gitlab
+.venv
+__pycache__
+*.pyc
+.env
+.env.*
+backups/
+*.sql
+*.backup
+.gitlab-ci.yml

@@ -1,0 +1,40 @@
+
+namespace: junior-devops
+
+imagePullSecrets:
+  - name: gitlab-registry
+
+backend:
+  replicaCount: 2
+  image:
+    repository: registry.gitlab.com/tejagandham18/junior-devops-ha-app/backend
+    tag: local-test
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5001
+    targetPort: 5001
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+    cpuUtilization: 50
+  database:
+    host: todo-postgres-rw
+    port: "5432"
+    name: todo_db
+    user: todo_user
+    existingSecret: todo-user-password
+    secretKey: password
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: registry.gitlab.com/tejagandham18/junior-devops-ha-app/frontend
+    tag: local-test
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    port: 80
+    targetPort: 80
+    nodePort: 30080
