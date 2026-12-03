@@ -1,0 +1,35 @@
+
+name: Junior DevOps CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  environment-check:
+    name: Verify WSL Runner Environment
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Python
+        run: python3 --version
+
+      - name: Check Git
+        run: git --version
+
+      - name: Check Docker
+        run: docker --version
+
+      - name: Check kubectl
+        run: kubectl version --client
+
+      - name: Check Helm
+        run: helm version --short
+
+      - name: Pipeline Success
+        run: echo "GitHub Actions self-hosted runner is working successfully!"

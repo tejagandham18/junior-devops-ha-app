@@ -2,7 +2,11 @@
 .venv/
 __pycache__/
 *.pyc
+
 # Database backups
 backups/
 *.sql
 backend/*.backup
+
+# GitHub Actions self-hosted runner
+actions-runner/
