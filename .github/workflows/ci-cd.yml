@@ -31,5 +31,11 @@ jobs:
       - name: Check Helm
         run: helm version --short
 
+      - name: Verify Kubernetes Connection
+        run: kubectl get nodes
+
+      - name: Verify Helm Deployment
+        run: helm list -n junior-devops
+
       - name: Pipeline Success
-        run: echo "GitHub Actions self-hosted runner is working successfully!"
+        run: echo "GitHub Actions runner and Kubernetes connectivity verified!"
