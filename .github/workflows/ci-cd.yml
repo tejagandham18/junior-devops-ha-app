@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
 
 jobs:
+
+  # ==========================================
+  # JOB 1: BACKEND TESTING
+  # ==========================================
   backend-tests:
     name: Run Backend Tests
     runs-on: self-hosted
@@ -19,9 +23,8 @@ jobs:
       - name: Set Up Python Environment
         run: |
           python3 -m venv .venv-ci
-          . .venv-ci/bin/activate
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          .venv-ci/bin/python -m pip install --upgrade pip
+          .venv-ci/bin/python -m pip install -r requirements.txt
 
       - name: Check Python Compilation
         run: |
@@ -31,6 +34,10 @@ jobs:
         run: |
           .venv-ci/bin/python -m unittest discover -s tests -v
 
+
+  # ==========================================
+  # JOB 2: DOCKER BUILD AND PUSH
+  # ==========================================
   build-and-push:
     name: Build and Push Docker Images
     runs-on: self-hosted
@@ -44,6 +51,7 @@ jobs:
         env:
           REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
           REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+
         run: |
           set -e
 
@@ -76,6 +84,10 @@ jobs:
 
           echo "Both images pushed successfully with tag: $IMAGE_TAG"
 
+
+  # ==========================================
+  # JOB 3: ENVIRONMENT VERIFICATION
+  # ==========================================
   environment-check:
     name: Verify WSL Runner and Kubernetes
     runs-on: self-hosted
@@ -108,3 +120,51 @@ jobs:
 
       - name: Pipeline Success
         run: echo "Backend tests and Kubernetes connectivity verified!"
+
+
+  # ==========================================
+  # JOB 4: AUTOMATED KUBERNETES DEPLOYMENT
+  # ==========================================
+  deploy-to-kubernetes:
+    name: Deploy Application to Kubernetes
+    runs-on: self-hosted
+    needs:
+      - build-and-push
+      - environment-check
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Deploy Using Helm
+        run: |
+          set -e
+
+          IMAGE_TAG="${GITHUB_SHA::7}"
+
+          echo "Deploying application with image tag: $IMAGE_TAG"
+
+          helm upgrade --install junior-devops \
+            helm/junior-devops-ha-app \
+            --namespace junior-devops \
+            --set backend.image.tag="$IMAGE_TAG" \
+            --set frontend.image.tag="$IMAGE_TAG" \
+            --wait \
+            --timeout 5m
+
+      - name: Verify Backend Rollout
+        run: |
+          kubectl rollout status deployment/junior-devops-backend \
+            -n junior-devops --timeout=180s
+
+      - name: Verify Frontend Rollout
+        run: |
+          kubectl rollout status deployment/junior-devops-frontend \
+            -n junior-devops --timeout=180s
+
+      - name: Verify Application Pods
+        run: |
+          kubectl get pods -n junior-devops
+
+      - name: Deployment Success
+        run: echo "Application successfully deployed using Helm!"
