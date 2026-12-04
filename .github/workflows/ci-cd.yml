@@ -31,6 +31,51 @@ jobs:
         run: |
           .venv-ci/bin/python -m unittest discover -s tests -v
 
+  build-and-push:
+    name: Build and Push Docker Images
+    runs-on: self-hosted
+    needs: backend-tests
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build and Push Images
+        env:
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: |
+          set -e
+
+          IMAGE_TAG="${GITHUB_SHA::7}"
+
+          BACKEND_IMAGE="registry.gitlab.com/tejagandham18/junior-devops-ha-app/backend"
+          FRONTEND_IMAGE="registry.gitlab.com/tejagandham18/junior-devops-ha-app/frontend"
+
+          trap 'docker logout registry.gitlab.com >/dev/null 2>&1 || true' EXIT
+
+          echo "$REGISTRY_PASSWORD" | docker login registry.gitlab.com \
+            --username "$REGISTRY_USER" \
+            --password-stdin
+
+          echo "Building backend image..."
+          docker build \
+            -f backend/Dockerfile \
+            -t "$BACKEND_IMAGE:$IMAGE_TAG" .
+
+          echo "Building frontend image..."
+          docker build \
+            -f frontend/Dockerfile \
+            -t "$FRONTEND_IMAGE:$IMAGE_TAG" .
+
+          echo "Pushing backend image..."
+          docker push "$BACKEND_IMAGE:$IMAGE_TAG"
+
+          echo "Pushing frontend image..."
+          docker push "$FRONTEND_IMAGE:$IMAGE_TAG"
+
+          echo "Both images pushed successfully with tag: $IMAGE_TAG"
+
   environment-check:
     name: Verify WSL Runner and Kubernetes
     runs-on: self-hosted
