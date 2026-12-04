@@ -8,9 +8,33 @@ on:
   workflow_dispatch:
 
 jobs:
-  environment-check:
-    name: Verify WSL Runner Environment
+  backend-tests:
+    name: Run Backend Tests
     runs-on: self-hosted
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set Up Python Environment
+        run: |
+          python3 -m venv .venv-ci
+          . .venv-ci/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Check Python Compilation
+        run: |
+          .venv-ci/bin/python -m compileall -q backend/
+
+      - name: Run Backend Unit Tests
+        run: |
+          .venv-ci/bin/python -m unittest discover -s tests -v
+
+  environment-check:
+    name: Verify WSL Runner and Kubernetes
+    runs-on: self-hosted
+    needs: backend-tests
 
     steps:
       - name: Checkout Repository
@@ -38,4 +62,4 @@ jobs:
         run: helm list -n junior-devops
 
       - name: Pipeline Success
-        run: echo "GitHub Actions runner and Kubernetes connectivity verified!"
+        run: echo "Backend tests and Kubernetes connectivity verified!"
