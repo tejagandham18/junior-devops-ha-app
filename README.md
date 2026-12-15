@@ -1,3 +1,4 @@
+
 # Junior DevOps -- Highly Available Three-Tier Application on Kubernetes
 
 A containerized Todo application deployed on Kubernetes. It uses an
@@ -216,20 +217,20 @@ The Flask backend listens on port `5001`.
   Method            Endpoint          Description       Success status
   ----------------- ----------------- ----------------- -----------------
   GET               `/`               Application       200
-                                      welcome/status    
-                                      message           
+                                      welcome/status
+                                      message
 
   GET               `/health`         Checks database   200 when healthy
-                                      connectivity      
+                                      connectivity
 
   POST              `/todos`          Creates a Todo    201
 
   GET               `/todos`          Retrieves all     200
-                                      Todos             
+                                      Todos
 
   PUT               `/todos/<id>`     Updates task text 200
-                                      and/or completion 
-                                      status            
+                                      and/or completion
+                                      status
 
   DELETE            `/todos/<id>`     Deletes a Todo    200
   -----------------------------------------------------------------------
@@ -759,3 +760,16 @@ carrying out final validation against the assignment acceptance
 criteria, and collecting submission evidence. Keep the limitations above
 visible until the corresponding improvements are implemented and
 verified.
+
+## PostgreSQL Automatic Failover Test
+
+- Initial primary: todo-postgres-2
+- Simulated failure by deleting the primary pod.
+- CloudNativePG detected the primary failure.
+- Automatically promoted todo-postgres-1 as the new primary.
+- Kubernetes recreated the failed pod.
+- All 3 PostgreSQL instances returned to a healthy state.
+- Verified that all 4 existing TODO records remained accessible
+  through the backend API.
+
+Result: Automatic failover and data persistence verified.
