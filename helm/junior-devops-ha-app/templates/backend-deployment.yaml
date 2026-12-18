@@ -1,4 +1,3 @@
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,9 +18,30 @@ spec:
         - name: backend
           image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
           imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+
           ports:
             - containerPort: {{ .Values.backend.service.targetPort }}
               protocol: TCP
+
+          # Checks whether the application can receive traffic
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.backend.service.targetPort }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # Checks whether the backend process is responding
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.backend.service.targetPort }}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
           resources:
             requests:
               cpu: "100m"
@@ -29,15 +49,14 @@ spec:
             limits:
               cpu: "500m"
               memory: "256Mi"
+
+          # Load non-sensitive database configuration from ConfigMap
+          envFrom:
+            - configMapRef:
+                name: junior-devops-backend-config
+
+          # Load database password from Kubernetes Secret
           env:
-            - name: DB_HOST
-              value: {{ .Values.backend.database.host | quote }}
-            - name: DB_PORT
-              value: {{ .Values.backend.database.port | quote }}
-            - name: DB_NAME
-              value: {{ .Values.backend.database.name | quote }}
-            - name: DB_USER
-              value: {{ .Values.backend.database.user | quote }}
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
