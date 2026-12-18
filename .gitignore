@@ -6,6 +6,8 @@ __pycache__/
 # Database backups
 backups/
 *.sql
+# Include database initialization schema
+!database/init.sql
 backend/*.backup
 
 # GitHub Actions self-hosted runner
