@@ -289,58 +289,96 @@ example through a Kubernetes port-forward.
 
 PostgreSQL is managed by CloudNativePG.
 
-  Configuration              Value
-  -------------------------- --------------------
-  CNPG cluster               `todo-postgres`
-  Namespace                  `junior-devops`
-  Instances                  3
-  Database                   `todo_db`
-  Database owner             `todo_user`
-  Read/write service         `todo-postgres-rw`
-  Storage class              `standard`
-  Storage per instance       `1Gi`
-  CPU request and limit      `500m`
-  Memory request and limit   `512Mi`
+| Configuration | Value |
+|---|---|
+| CNPG cluster | `todo-postgres` |
+| Namespace | `junior-devops` |
+| Instances | 3 |
+| Database | `todo_db` |
+| Database owner | `todo_user` |
+| Read/write service | `todo-postgres-rw` |
+| Storage class | `standard` |
+| Storage per instance | `1Gi` |
+| CPU request and limit | `500m` |
+| Memory request and limit | `512Mi` |
 
-The cluster is configured with one primary and two replicas using
-PostgreSQL streaming replication. Each database instance has persistent
-storage configured through the CNPG cluster specification.
+The cluster is configured with one primary and two replicas using PostgreSQL streaming replication. Each database instance has persistent storage configured through the CNPG cluster specification.
+
+### Kubernetes Database Secret Setup
+
+The backend requires a Kubernetes Secret named `todo-user-password` containing the PostgreSQL user's password.
+
+For a fresh installation, create the application namespace:
+
+```bash
+kubectl create namespace junior-devops --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Create the Kubernetes Secret:
+
+```bash
+kubectl create secret generic todo-user-password \
+  --namespace junior-devops \
+  --from-literal=password='<YOUR_DATABASE_PASSWORD>'
+```
+
+The password must match the password configured for the `todo_user` role in CloudNativePG.
+
+Verify the Secret:
+
+```bash
+kubectl describe secret todo-user-password -n junior-devops
+```
+
+The Secret must contain the key `password`.
+
+**Security guidelines:**
+- Never commit database passwords or Secret values to Git.
+- Never store passwords in Helm values files.
+- Keep credentials consistent between CloudNativePG and the backend.
+- Create the Secret before deploying resources that reference it.
+
+### Backend Database Configuration
 
 The backend uses these environment variables:
 
-  Variable        Purpose
-  --------------- ---------------------
-  `DB_HOST`       PostgreSQL hostname
-  `DB_PORT`       PostgreSQL port
-  `DB_NAME`       Database name
-  `DB_USER`       Database username
-  `DB_PASSWORD`   Database password
+| Variable | Purpose |
+|---|---|
+| `DB_HOST` | PostgreSQL hostname |
+| `DB_PORT` | PostgreSQL port |
+| `DB_NAME` | Database name |
+| `DB_USER` | Database username |
+| `DB_PASSWORD` | Database password |
 
-In Kubernetes, the backend connects through `todo-postgres-rw` on port
-`5432`. The password is read from the Secret `todo-user-password`, key
-`password`.
+In Kubernetes, the backend connects through `todo-postgres-rw` on port `5432`. The password is read from the Secret `todo-user-password`, key `password`.
 
-The CNPG `Database` resource is named `todo-db`, maintains database
-`todo_db`, assigns owner `todo_user`, and uses
-`databaseReclaimPolicy: retain`.
+The CNPG `Database` resource is named `todo-db`, maintains database `todo_db`, assigns owner `todo_user`, and uses `databaseReclaimPolicy: retain`.
 
-Useful checks:
+### Database Initialization
 
-``` bash
+The repository includes `database/init.sql`, which creates the `todos` table if it does not already exist.
+
+For a fresh database installation, execute the initialization script after creating the database:
+
+```bash
+psql -h <DATABASE_HOST> -p 5432 -U todo_user -d todo_db -f database/init.sql
+```
+
+This script creates the table structure required by the Todo application. It does not delete existing records.
+
+### Useful Checks
+
+```bash
 kubectl get cluster todo-postgres -n junior-devops
 kubectl get pods -n junior-devops
 kubectl get pvc -n junior-devops
 kubectl get services -n junior-devops
+kubectl describe secret todo-user-password -n junior-devops
 ```
 
-A controlled primary promotion was performed during project work.
-Cluster health, replication, application database connectivity and
-existing Todo records were checked afterward.
+A controlled primary promotion was performed during project work. Cluster health, replication, application database connectivity and existing Todo records were checked afterward.
 
-> **High-availability scope:** All three PostgreSQL instances currently
-> run on the same Minikube node. Replication and controlled promotion
-> were exercised, but protection against loss of the Minikube node is
-> not demonstrated.
+> **High-availability scope:** All three PostgreSQL instances currently run on the same Minikube node. Replication and controlled promotion were exercised, but protection against loss of the Minikube node is not demonstrated.
 
 ## Docker Images
 
