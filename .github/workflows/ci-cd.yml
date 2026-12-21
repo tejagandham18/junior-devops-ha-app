@@ -168,4 +168,3 @@ jobs:
 
       - name: Deployment Success
         run: echo "Application successfully deployed using Helm!"
-```
