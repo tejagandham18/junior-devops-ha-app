@@ -1,0 +1,92 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: junior-devops
+spec:
+  schedule: "0 2 * * *"
+  timeZone: "Asia/Kolkata"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            fsGroup: 999
+
+          containers:
+            - name: postgres-backup
+              image: postgres:18-alpine
+              imagePullPolicy: IfNotPresent
+
+              env:
+                - name: DB_HOST
+                  value: "todo-postgres-rw"
+                - name: DB_PORT
+                  value: "5432"
+                - name: DB_NAME
+                  value: "todo_db"
+                - name: DB_USER
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-user-password
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-user-password
+                      key: password
+
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+
+                  TIMESTAMP=$(date -u +%Y%m%dT%H%M%SZ)
+                  BACKUP_FILE="/backups/todo_db_${TIMESTAMP}.sql"
+
+                  echo "Starting PostgreSQL backup..."
+
+                  pg_dump \
+                    -h "$DB_HOST" \
+                    -p "$DB_PORT" \
+                    -U "$DB_USER" \
+                    -d "$DB_NAME" \
+                    --no-owner \
+                    --no-privileges \
+                    --file="$BACKUP_FILE"
+
+                  gzip "$BACKUP_FILE"
+
+                  gzip -t "${BACKUP_FILE}.gz"
+
+                  echo "Backup completed successfully."
+
+                  find /backups -type f \
+                    -name 'todo_db_*.sql.gz' \
+                    -mtime +7 -delete
+
+                  echo "Old backups cleaned up."
+
+              resources:
+                requests:
+                  cpu: "50m"
+                  memory: "64Mi"
+                limits:
+                  cpu: "250m"
+                  memory: "256Mi"
+
+              volumeMounts:
+                - name: backup-storage
+                  mountPath: /backups
+
+          volumes:
+            - name: backup-storage
+              persistentVolumeClaim:
+                claimName: postgres-backup-pvc

@@ -1,4 +1,3 @@
-
 stages:
   - test
   - build
@@ -9,46 +8,36 @@ variables:
   BACKEND_IMAGE: "$CI_REGISTRY_IMAGE/backend"
   FRONTEND_IMAGE: "$CI_REGISTRY_IMAGE/frontend"
 
-# -------------------------
 # TEST STAGE
-# -------------------------
-
 test_backend:
   stage: test
   tags:
     - junior-devops
   script:
-    - echo "Starting backend validation..."
-    - python3 --version
-    - python3 -m compileall -q backend/
-    - echo "Backend validation successful!"
+    - |
+      python3 -m venv .venv-ci
+      . .venv-ci/bin/activate
+      python -m pip install -r requirements-dev.txt
+      python -m compileall -q backend/
+      python -m pytest -v
+      echo "Backend validation and tests successful!"
 
-# -------------------------
 # BUILD STAGE
-# -------------------------
-
 build_backend:
   stage: build
   tags:
     - junior-devops
   script:
-    - echo "Building backend Docker image..."
     - docker build -t "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA" -f backend/Dockerfile .
-    - echo "Backend image built successfully!"
 
 build_frontend:
   stage: build
   tags:
     - junior-devops
   script:
-    - echo "Building frontend Docker image..."
     - docker build -t "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA" -f frontend/Dockerfile .
-    - echo "Frontend image built successfully!"
 
-# -------------------------
 # PUSH STAGE
-# -------------------------
-
 push_backend:
   stage: push
   tags:
@@ -56,7 +45,6 @@ push_backend:
   needs:
     - build_backend
   script:
-    - echo "Logging in to GitLab Container Registry..."
     - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
     - docker push "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA"
 
@@ -67,6 +55,49 @@ push_frontend:
   needs:
     - build_frontend
   script:
-    - echo "Logging in to GitLab Container Registry..."
     - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
     - docker push "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA"
+
+# DEPLOY STAGE
+deploy_to_minikube:
+  stage: deploy
+  tags:
+    - junior-devops
+  needs:
+    - push_backend
+    - push_frontend
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - mkdir -p "$CI_PROJECT_DIR/.kube"
+    - echo "$KUBE_CA_CERT" | base64 -d > "$CI_PROJECT_DIR/.kube/ca.crt"
+    - chmod 600 "$CI_PROJECT_DIR/.kube/ca.crt"
+
+    - |
+      kubectl config set-cluster devops-fresh \
+        --server="$KUBE_SERVER" \
+        --certificate-authority="$CI_PROJECT_DIR/.kube/ca.crt" \
+        --embed-certs=true \
+        --kubeconfig="$CI_PROJECT_DIR/.kube/config"
+
+      kubectl config set-credentials gitlab-deployer \
+        --token="$KUBE_TOKEN" \
+        --kubeconfig="$CI_PROJECT_DIR/.kube/config"
+
+      kubectl config set-context gitlab-deployer-context \
+        --cluster=devops-fresh \
+        --user=gitlab-deployer \
+        --namespace=junior-devops \
+        --kubeconfig="$CI_PROJECT_DIR/.kube/config"
+
+      kubectl config use-context gitlab-deployer-context \
+        --kubeconfig="$CI_PROJECT_DIR/.kube/config"
+
+    - export KUBECONFIG="$CI_PROJECT_DIR/.kube/config"
+    - kubectl auth can-i patch deployments -n junior-devops
+    - helm upgrade junior-devops ./helm/junior-devops-ha-app -n junior-devops --set backend.image.tag="$CI_COMMIT_SHORT_SHA" --set frontend.image.tag="$CI_COMMIT_SHORT_SHA"
+    - kubectl rollout status deployment/junior-devops-backend -n junior-devops --timeout=180s
+    - kubectl rollout status deployment/junior-devops-frontend -n junior-devops --timeout=180s
+
+  after_script:
+    - rm -rf "$CI_PROJECT_DIR/.kube"

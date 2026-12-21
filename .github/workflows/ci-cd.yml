@@ -24,7 +24,7 @@ jobs:
         run: |
           python3 -m venv .venv-ci
           .venv-ci/bin/python -m pip install --upgrade pip
-          .venv-ci/bin/python -m pip install -r requirements.txt
+          .venv-ci/bin/python -m pip install -r requirements-dev.txt
 
       - name: Check Python Compilation
         run: |
@@ -32,7 +32,7 @@ jobs:
 
       - name: Run Backend Unit Tests
         run: |
-          .venv-ci/bin/python -m unittest discover -s tests -v
+          .venv-ci/bin/python -m pytest -v
 
 
   # ==========================================
@@ -168,3 +168,4 @@ jobs:
 
       - name: Deployment Success
         run: echo "Application successfully deployed using Helm!"
+```

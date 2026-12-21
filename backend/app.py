@@ -1,8 +1,8 @@
-
 import os
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool, PoolTimeout
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -16,18 +16,29 @@ CORS(app, resources={
 })
 
 
-# Connect Flask to PostgreSQL
-def get_db_connection():
-    return psycopg.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=os.getenv("DB_PORT", "5433"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        row_factory=dict_row
-    )
+# PostgreSQL configuration
+DB_CONFIG = {
+    "host": os.getenv("DB_HOST", "localhost"),
+    "port": os.getenv("DB_PORT", "5433"),
+    "dbname": os.getenv("DB_NAME"),
+    "user": os.getenv("DB_USER"),
+    "password": os.getenv("DB_PASSWORD"),
+    "row_factory": dict_row
+}
 
 
+# Create a reusable PostgreSQL connection pool
+db_pool = ConnectionPool(
+    conninfo="",
+    kwargs=DB_CONFIG,
+    min_size=1,
+    max_size=5,
+    timeout=5,
+    open=True
+)
+
+
+# HOME
 @app.route("/")
 def home():
     return jsonify({
@@ -37,10 +48,11 @@ def home():
     })
 
 
+# HEALTH CHECK
 @app.route("/health")
 def health():
     try:
-        with get_db_connection() as conn:
+        with db_pool.connection(timeout=5) as conn:
             conn.execute("SELECT 1")
 
         return jsonify({
@@ -48,7 +60,7 @@ def health():
             "database": "connected"
         }), 200
 
-    except psycopg.Error:
+    except (psycopg.Error, PoolTimeout):
         return jsonify({
             "status": "unhealthy",
             "database": "disconnected"
@@ -63,7 +75,7 @@ def create_todo():
     if not data or not isinstance(data.get("task"), str) or not data["task"].strip():
         return jsonify({"error": "Task is required"}), 400
 
-    with get_db_connection() as conn:
+    with db_pool.connection(timeout=5) as conn:
         todo = conn.execute(
             """
             INSERT INTO todos (task)
@@ -82,7 +94,7 @@ def create_todo():
 # READ all Todo tasks
 @app.route("/todos", methods=["GET"])
 def get_todos():
-    with get_db_connection() as conn:
+    with db_pool.connection(timeout=5) as conn:
         todos = conn.execute(
             """
             SELECT id, task, completed
@@ -112,7 +124,7 @@ def update_todo(todo_id):
     if "completed" in data and not isinstance(data["completed"], bool):
         return jsonify({"error": "Completed must be true or false"}), 400
 
-    with get_db_connection() as conn:
+    with db_pool.connection(timeout=5) as conn:
         existing = conn.execute(
             "SELECT id FROM todos WHERE id = %s",
             (todo_id,)
@@ -145,7 +157,7 @@ def update_todo(todo_id):
 # DELETE an existing Todo
 @app.route("/todos/<int:todo_id>", methods=["DELETE"])
 def delete_todo(todo_id):
-    with get_db_connection() as conn:
+    with db_pool.connection(timeout=5) as conn:
         deleted = conn.execute(
             """
             DELETE FROM todos
