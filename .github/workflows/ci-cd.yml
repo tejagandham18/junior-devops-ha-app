@@ -149,6 +149,7 @@ jobs:
             --namespace junior-devops \
             --set backend.image.tag="$IMAGE_TAG" \
             --set frontend.image.tag="$IMAGE_TAG" \
+            --force-conflicts \
             --wait \
             --timeout 5m
 
