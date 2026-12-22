@@ -386,12 +386,13 @@ The frontend and backend are built as separate images.
 
 ### Backend
 
--   Base image: `python:3.12-slim`
--   Working directory: `/app`
--   Installs packages from `requirements.txt`
--   Copies the backend application
--   Exposes port `5001`
--   Starts with `python app.py`
+- Base image: `python:3.12-slim`
+- Working directory: `/app`
+- Installs packages from `requirements.txt`
+- Copies the backend application
+- Creates and runs as a non-root user named `appuser`
+- Exposes port `5001`
+- Starts the Flask application using Gunicorn with 2 workers and a 60-second timeout
 
 Build from the repository root:
 
