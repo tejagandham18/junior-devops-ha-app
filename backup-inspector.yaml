@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: backup-inspector
+  namespace: junior-devops
+spec:
+  restartPolicy: Never
+  containers:
+    - name: backup-inspector
+      image: postgres:18-alpine
+      command: ["sleep", "3600"]
+      volumeMounts:
+        - name: backup-storage
+          mountPath: /backups
+          readOnly: true
+  volumes:
+    - name: backup-storage
+      persistentVolumeClaim:
+        claimName: postgres-backup-pvc
+        readOnly: true
